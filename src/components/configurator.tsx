@@ -65,8 +65,9 @@ export function Configurator({ productId }: { productId: ProductId }) {
   const router = useRouter();
   const [config, setConfig] = useState<PrintConfig>(() => initialConfig(product));
   const [attempted, setAttempted] = useState(false);
-  const [view, setView] = useState<"front" | "back">("front");
   const canTurn = hasBackView(product.id);
+  // "both" shows front and back side by side, so every print is visible at once.
+  const [view, setView] = useState<"both" | "front" | "back">(canTurn ? "both" : "front");
   const errorsRef = useRef<HTMLDivElement>(null);
 
   const update = (patch: Partial<PrintConfig>) => setConfig((c) => normalize(product, { ...c, ...patch }));
@@ -89,9 +90,9 @@ export function Configurator({ productId }: { productId: ProductId }) {
           : [...c.placements, { placementId: id }],
       }),
     );
-    // Turn the garment so the customer sees the spot they just picked.
+    // In a single-side view, turn the garment to the spot just picked.
     const side = getPlacement(id)?.view;
-    if (!exists && canTurn && (side === "front" || side === "back")) setView(side);
+    if (!exists && view !== "both" && (side === "front" || side === "back")) setView(side);
   }
 
   /** Functional update, so two uploads finishing at once don't overwrite each other. */
@@ -120,6 +121,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
     router.push("/cart");
   }
 
+  const previewPrints = config.placements.map((p) => ({ placementId: p.placementId, imageUrl: p.artwork?.url }));
   const errors = !result.ok ? result.errors : [];
   const warnings = result.ok ? result.warnings : [];
 
@@ -127,35 +129,60 @@ export function Configurator({ productId }: { productId: ProductId }) {
     <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
       {/* Preview + summary (sticky on desktop) */}
       <aside className="md:sticky md:top-24 md:self-start">
-        <div className="panel relative bg-sunk px-6 pb-6 pt-12">
+        <div className={`panel relative bg-sunk pb-6 ${view === "both" ? "px-3 pt-16 sm:px-4" : "px-6 pt-12"}`}>
           {quote && quote.quantity > 0 && (
             <HangTag
               angle={-7}
+              size={view === "both" ? "sm" : "md"}
               note={`${quote.quantity} ${product.unit === "yard" ? "yd" : quote.quantity === 1 ? "piece" : "pieces"}`}
               price={formatPrice(quote.total)}
               className="absolute right-4 top-0 z-10 hidden sm:flex"
             />
           )}
-          <GarmentPreview
-            productId={product.id}
-            colorHex={color.hex}
-            view={view}
-            prints={config.placements.map((p) => ({ placementId: p.placementId, imageUrl: p.artwork?.url }))}
-            className="mx-auto aspect-square w-full max-w-[22rem]"
-            title={`${color.name} ${product.name}, ${view} view`}
-          />
+          {view === "both" ? (
+            <div className="grid grid-cols-2 gap-1">
+              {(["front", "back"] as const).map((side) => (
+                <button
+                  key={side}
+                  type="button"
+                  onClick={() => setView(side)}
+                  className="group rounded-[var(--radius-control)] pb-2 transition-colors hover:bg-page/50"
+                  aria-label={`Enlarge ${side} view`}
+                >
+                  <GarmentPreview
+                    productId={product.id}
+                    colorHex={color.hex}
+                    view={side}
+                    prints={previewPrints}
+                    className="aspect-square w-full"
+                    title={`${color.name} ${product.name}, ${side}`}
+                  />
+                  <span className="block text-center text-sm capitalize text-ink-muted group-hover:text-ink">{side}</span>
+                </button>
+              ))}
+            </div>
+          ) : (
+            <GarmentPreview
+              productId={product.id}
+              colorHex={color.hex}
+              view={view}
+              prints={previewPrints}
+              className="mx-auto aspect-square w-full max-w-[22rem]"
+              title={`${color.name} ${product.name}, ${view} view`}
+            />
+          )}
           {canTurn && (
             <div className="mt-3 flex justify-center">
               <div role="group" aria-label="Garment side" className="inline-flex rounded-full bg-page p-1">
-                {(["front", "back"] as const).map((v) => (
+                {(["both", "front", "back"] as const).map((v) => (
                   <button
                     key={v}
                     type="button"
                     aria-pressed={view === v}
                     onClick={() => setView(v)}
-                    className="min-h-9 rounded-full px-5 text-sm capitalize text-ink-muted transition-colors aria-pressed:bg-forest aria-pressed:text-page"
+                    className="min-h-9 rounded-full px-4 text-sm text-ink-muted transition-colors aria-pressed:bg-forest aria-pressed:text-page sm:px-5"
                   >
-                    {v}
+                    {v === "both" ? "Both sides" : v === "front" ? "Front" : "Back"}
                   </button>
                 ))}
               </div>
@@ -172,6 +199,19 @@ export function Configurator({ productId }: { productId: ProductId }) {
                 .join(", ")}
             </p>
           )}
+          {/* Spots we can't draw ("Somewhere else") get their artwork shown here instead */}
+          {config.placements
+            .filter((p) => getPlacement(p.placementId)?.view === "other" && p.artwork && !/\.pdf$/i.test(p.artwork.url))
+            .map((p) => (
+              <div key={p.placementId} className="mx-auto mt-3 flex max-w-xs items-center gap-3 rounded-[var(--radius-control)] bg-page/70 p-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- user upload */}
+                <img src={p.artwork!.url} alt="" className="size-12 rounded object-contain" />
+                <span className="text-xs text-ink-muted">
+                  <span className="block font-medium text-ink">{getPlacement(p.placementId)?.name}</span>
+                  {p.note?.trim() || "Tell us where below"}
+                </span>
+              </div>
+            ))}
         </div>
 
         <div className="panel bg-card mt-4 hidden p-6 md:block">
