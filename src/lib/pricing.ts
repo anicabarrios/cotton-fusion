@@ -1,0 +1,197 @@
+/**
+ * Validates and prices a print configuration.
+ * Runs in the browser (live price) and on the server (before checkout).
+ * The server never trusts a price sent by the browser; it always calls this again.
+ */
+import {
+  MAX_QUANTITY_PER_ITEM,
+  getColor,
+  getMaterial,
+  getMethod,
+  getProduct,
+  methodsFor,
+  placementsFor,
+  volumeDiscountFor,
+} from "./catalog";
+
+export interface Artwork {
+  url: string;
+  name: string;
+}
+
+export interface PlacementChoice {
+  placementId: string;
+  artwork?: Artwork;
+}
+
+export interface PrintConfig {
+  productId: string;
+  materialId: string;
+  colorId: string;
+  methodId: string;
+  placements: PlacementChoice[];
+  /** size id -> quantity */
+  quantities: Record<string, number>;
+  notes?: string;
+}
+
+export interface Quote {
+  quantity: number;
+  garments: number;
+  prints: number;
+  discountRate: number;
+  discount: number;
+  setupFees: number;
+  setupFeeLabel?: string;
+  total: number;
+  /** Average price per unit including prints, after discount, before setup fees. */
+  perUnit: number;
+}
+
+export type PriceResult =
+  | { ok: true; quote: Quote; warnings: string[] }
+  | { ok: false; errors: string[]; quote?: Quote };
+
+export const MAX_NOTES_LENGTH = 500;
+
+/** Artwork must come from our own upload endpoint or a configured blob host. */
+export function isAllowedArtworkUrl(url: string): boolean {
+  if (/^\/api\/artwork\/[a-zA-Z0-9._-]+$/.test(url)) return true;
+  const blobHost = process.env.NEXT_PUBLIC_ARTWORK_HOST;
+  if (!blobHost) return false;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && u.host === blobHost;
+  } catch {
+    return false;
+  }
+}
+
+export function totalQuantity(quantities: Record<string, number>): number {
+  return Object.values(quantities).reduce((sum, q) => sum + (Number.isFinite(q) ? q : 0), 0);
+}
+
+export function priceConfig(
+  config: PrintConfig,
+  options: { requireArtwork?: boolean } = {},
+): PriceResult {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  const product = getProduct(config.productId);
+  if (!product) return { ok: false, errors: ["Unknown product."] };
+
+  const material = getMaterial(config.materialId);
+  if (!material || !product.materials.includes(material.id)) {
+    return { ok: false, errors: ["Please choose a material."] };
+  }
+
+  const color = getColor(config.colorId);
+  if (!color || !product.colors.includes(color.id)) errors.push("Please choose a colour.");
+
+  const method = getMethod(config.methodId);
+  if (!method || !methodsFor(product, material.id).some((m) => m.id === method.id)) {
+    return { ok: false, errors: [...errors, `That print method isn't available on ${material.name}.`] };
+  }
+
+  // Placements
+  const allowed = placementsFor(product, method.id);
+  const seen = new Set<string>();
+  for (const choice of config.placements) {
+    const placement = allowed.find((p) => p.id === choice.placementId);
+    if (!placement) {
+      errors.push("One of the print placements isn't available for this method.");
+      continue;
+    }
+    if (seen.has(placement.id)) errors.push(`${placement.name} is selected twice.`);
+    seen.add(placement.id);
+
+    if (choice.artwork) {
+      if (!isAllowedArtworkUrl(choice.artwork.url)) errors.push(`Artwork for ${placement.name} is invalid.`);
+    } else if (options.requireArtwork) {
+      errors.push(`Upload artwork for ${placement.name}.`);
+    }
+  }
+  if (config.placements.length === 0) errors.push("Choose at least one print placement.");
+
+  // Quantities
+  let garments = 0;
+  for (const [sizeId, qty] of Object.entries(config.quantities)) {
+    const size = product.sizes.find((s) => s.id === sizeId);
+    if (!size) {
+      errors.push(`Unknown size "${sizeId}".`);
+      continue;
+    }
+    if (!Number.isInteger(qty) || qty < 0) {
+      errors.push(`Quantity for ${size.label} must be a whole number.`);
+      continue;
+    }
+    garments += qty * (product.basePrice + material.upcharge + size.upcharge);
+  }
+
+  const quantity = totalQuantity(config.quantities);
+  const unitWord = product.unit === "yard" ? "yards" : "pieces";
+  if (quantity < 1) errors.push(`Add at least one ${product.unit === "yard" ? "yard" : "size"}.`);
+  if (quantity > MAX_QUANTITY_PER_ITEM) {
+    errors.push(`For more than ${MAX_QUANTITY_PER_ITEM} ${unitWord}, please contact us for a quote.`);
+  }
+  if (quantity > 0 && quantity < method.minQuantity) {
+    errors.push(`${method.name} starts at ${method.minQuantity} ${unitWord}.`);
+  }
+
+  if ((config.notes ?? "").length > MAX_NOTES_LENGTH) {
+    errors.push(`Notes can be up to ${MAX_NOTES_LENGTH} characters.`);
+  }
+
+  if (color?.dark && method.id === "dtg") {
+    warnings.push("Dark garments get a white underbase so colours stay bright.");
+  }
+
+  // Price (computed even when invalid, so the UI can still show an estimate)
+  const placementCount = seen.size;
+  const printPerUnit = [...seen].reduce(
+    (sum, id) => sum + (method.placementPrice[id as keyof typeof method.placementPrice] ?? 0),
+    0,
+  );
+  const prints = printPerUnit * quantity;
+  const discountRate = volumeDiscountFor(quantity);
+  const discount = Math.round((garments + prints) * discountRate);
+  const setupFees = method.setupFeePerPlacement * placementCount;
+  const merchandise = garments + prints - discount;
+  const quote: Quote = {
+    quantity,
+    garments,
+    prints,
+    discountRate,
+    discount,
+    setupFees,
+    setupFeeLabel: method.setupFeeLabel,
+    total: merchandise + setupFees,
+    perUnit: quantity > 0 ? Math.round(merchandise / quantity) : 0,
+  };
+
+  return errors.length ? { ok: false, errors, quote } : { ok: true, quote, warnings };
+}
+
+/** Short human-readable description, used in the cart and checkout line items. */
+export function describeConfig(config: PrintConfig): { title: string; details: string } {
+  const product = getProduct(config.productId);
+  const material = getMaterial(config.materialId);
+  const method = getMethod(config.methodId);
+  const color = getColor(config.colorId);
+  const sizes = Object.entries(config.quantities)
+    .filter(([, q]) => q > 0)
+    .map(([s, q]) => (product?.unit === "yard" ? `${q} yd` : `${s}×${q}`))
+    .join(", ");
+  const placements = config.placements.length;
+  return {
+    title: `Custom ${product?.name ?? "item"}${product?.unit === "piece" && color ? ` · ${color.name}` : ""}`,
+    details: [
+      material?.name,
+      method ? `${method.short}, ${placements} placement${placements === 1 ? "" : "s"}` : undefined,
+      sizes,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}

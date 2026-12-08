@@ -1,26 +1,126 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * CottonFusion — "Forest & Clay" design system
+ * Linen first, forest second, clay last.
+ */
+@theme {
+  /* Surfaces */
+  --color-page: #f3efe6; /* linen */
+  --color-sunk: #e9e2d3; /* oat */
+  --color-card: #fbf9f4;
+  --color-inverse: #1e2a22;
+  --color-line: #ddd5c4;
+
+  /* Text */
+  --color-ink: #1e2a22;
+  --color-ink-muted: #5a5f55;
+
+  /* Brand */
+  --color-forest: #2f5d4a;
+  --color-forest-deep: #23473a;
+  --color-forest-tint: #e1e8df;
+  --color-forest-light: #9cc2ae;
+
+  /* Accent (decorative fills only; text uses clay-deep) */
+  --color-clay: #c8693f;
+  --color-clay-deep: #96482a;
+  --color-clay-tint: #f4e1d5;
+  --color-brass: #b08d57;
+
+  /* Type */
+  --font-serif: "Fraunces Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  /* Shape */
+  --radius-control: 8px;
+  --radius-card: 16px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    scroll-behavior: smooth;
+  }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  body {
+    @apply bg-page text-ink font-sans antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-serif);
+    font-variation-settings: "SOFT" 100, "opsz" 72;
+    font-weight: 400;
+    letter-spacing: -0.01em;
+  }
+
+  /* Visible keyboard focus everywhere, invisible for mouse/touch */
+  :focus-visible {
+    outline: 2px solid var(--color-forest);
+    outline-offset: 2px;
+  }
+
+  /* Prevent iOS zoom on focus: inputs must be at least 16px */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  button,
+  [role="button"] {
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  .eyebrow {
+    @apply text-xs font-medium uppercase tracking-[0.18em] text-ink-muted;
+  }
+
+  .btn {
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] px-6 text-sm font-medium uppercase tracking-[0.14em] transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  /* Use together with .btn: class="btn btn-primary" */
+  .btn-primary {
+    @apply bg-forest text-card hover:bg-forest-deep;
+  }
+  .btn-secondary {
+    @apply border border-ink/20 bg-transparent text-ink hover:border-ink/40 hover:bg-card;
+  }
+
+  .card {
+    @apply rounded-[var(--radius-card)] bg-card;
+  }
+
+  .option {
+    @apply rounded-[var(--radius-control)] border border-line bg-card px-4 py-3 text-left transition-colors hover:border-ink/30;
+  }
+  .option[aria-pressed="true"],
+  .option[aria-checked="true"],
+  .option:has(input:checked) {
+    @apply border-forest bg-forest-tint;
+  }
+
+  .container-page {
+    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+  }
+}
+
+/* Respect users who prefer less motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

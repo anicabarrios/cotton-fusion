@@ -1,0 +1,456 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { GarmentPreview } from "./garment-preview";
+import { ArtworkUpload } from "./artwork-upload";
+import {
+  COLORS,
+  MATERIALS,
+  formatPrice,
+  getColor,
+  getMethod,
+  getProduct,
+  methodsFor,
+  placementsFor,
+  type Product,
+  type ProductId,
+} from "@/lib/catalog";
+import { MAX_NOTES_LENGTH, priceConfig, type PrintConfig } from "@/lib/pricing";
+import { addToCart } from "@/lib/cart";
+
+function initialConfig(product: Product): PrintConfig {
+  const materialId = product.materials[0];
+  const method = methodsFor(product, materialId)[0];
+  const firstPlacement = placementsFor(product, method.id)[0];
+  return {
+    productId: product.id,
+    materialId,
+    colorId: product.colors[0],
+    methodId: method.id,
+    placements: firstPlacement ? [{ placementId: firstPlacement.id }] : [],
+    quantities: product.unit === "yard" ? { yard: 2 } : { M: 1 },
+    notes: "",
+  };
+}
+
+/** Keeps method and placements valid after the material or method changes. */
+function normalize(product: Product, config: PrintConfig): PrintConfig {
+  const methods = methodsFor(product, config.materialId);
+  const methodId = methods.some((m) => m.id === config.methodId) ? config.methodId : methods[0].id;
+  const allowed = placementsFor(product, methodId).map((p) => p.id as string);
+  let placements = config.placements.filter((p) => allowed.includes(p.placementId));
+  if (placements.length === 0 && allowed[0]) placements = [{ placementId: allowed[0] }];
+  return { ...config, methodId, placements };
+}
+
+export function Configurator({ productId }: { productId: ProductId }) {
+  const product = getProduct(productId)!;
+  const router = useRouter();
+  const [config, setConfig] = useState<PrintConfig>(() => initialConfig(product));
+  const [attempted, setAttempted] = useState(false);
+  const errorsRef = useRef<HTMLDivElement>(null);
+
+  const update = (patch: Partial<PrintConfig>) => setConfig((c) => normalize(product, { ...c, ...patch }));
+
+  const result = useMemo(() => priceConfig(config, { requireArtwork: true }), [config]);
+  const quote = result.quote;
+  const method = getMethod(config.methodId)!;
+  const color = getColor(config.colorId)!;
+  const methods = methodsFor(product, config.materialId);
+  const placements = placementsFor(product, config.methodId);
+  const unitWord = product.unit === "yard" ? "yd" : "pc";
+
+  function togglePlacement(id: string) {
+    const exists = config.placements.some((p) => p.placementId === id);
+    update({
+      placements: exists
+        ? config.placements.filter((p) => p.placementId !== id)
+        : [...config.placements, { placementId: id }],
+    });
+  }
+
+  function setQty(sizeId: string, qty: number) {
+    const next = { ...config.quantities };
+    const clean = Math.max(0, Math.min(9999, Math.floor(Number.isFinite(qty) ? qty : 0)));
+    if (clean === 0) delete next[sizeId];
+    else next[sizeId] = clean;
+    update({ quantities: next });
+  }
+
+  function handleAdd() {
+    setAttempted(true);
+    if (!result.ok) {
+      requestAnimationFrame(() => errorsRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      return;
+    }
+    addToCart(config);
+    router.push("/cart");
+  }
+
+  const errors = !result.ok ? result.errors : [];
+  const warnings = result.ok ? result.warnings : [];
+
+  return (
+    <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
+      {/* Preview + summary (sticky on desktop) */}
+      <aside className="md:sticky md:top-24 md:self-start">
+        <div className="card !bg-sunk p-6">
+          <GarmentPreview
+            productId={product.id}
+            colorHex={color.hex}
+            prints={config.placements.map((p) => ({ placementId: p.placementId, imageUrl: p.artwork?.url }))}
+            className="mx-auto aspect-square w-full max-w-[22rem]"
+            title={`${color.name} ${product.name} preview`}
+          />
+          {config.placements.length > 0 && (
+            <p className="mt-2 text-center text-xs text-ink-muted">
+              Printing on: {config.placements.map((p) => placements.find((x) => x.id === p.placementId)?.name).join(", ")}
+            </p>
+          )}
+        </div>
+
+        <div className="card mt-4 hidden p-6 md:block">
+          <Summary product={product} quote={quote} method={method.setupFeeLabel} unitWord={unitWord} />
+          <button type="button" onClick={handleAdd} className="btn btn-primary mt-6 w-full">
+            Add to cart
+          </button>
+        </div>
+      </aside>
+
+      {/* Options */}
+      <div className="space-y-10">
+        <header>
+          <h1 className="text-4xl sm:text-5xl">
+            Custom <em className="text-forest">{product.name.toLowerCase()}</em>
+          </h1>
+          <p className="mt-2 text-ink-muted">{product.description}</p>
+        </header>
+
+        <Step n={1} title="Material">
+          <div className="grid gap-2" role="radiogroup" aria-label="Material">
+            {product.materials.map((id) => {
+              const m = MATERIALS.find((x) => x.id === id)!;
+              return (
+                <label key={id} className="option flex cursor-pointer items-start gap-3">
+                  <input
+                    type="radio"
+                    name="material"
+                    className="mt-1 accent-forest"
+                    checked={config.materialId === id}
+                    onChange={() => update({ materialId: id })}
+                  />
+                  <span className="flex-1">
+                    <span className="flex justify-between gap-2 font-medium">
+                      {m.name}
+                      {m.upcharge > 0 && <span className="text-sm text-ink-muted">+{formatPrice(m.upcharge)}</span>}
+                    </span>
+                    <span className="block text-sm text-ink-muted">{m.description}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+        </Step>
+
+        {product.colors.length > 1 && (
+          <Step n={2} title="Colour" aside={color.name}>
+            <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Colour">
+              {product.colors.map((id) => {
+                const c = COLORS.find((x) => x.id === id)!;
+                return (
+                  <label key={id} className="relative cursor-pointer" title={c.name}>
+                    <input
+                      type="radio"
+                      name="color"
+                      className="peer sr-only"
+                      checked={config.colorId === id}
+                      onChange={() => update({ colorId: id })}
+                    />
+                    <span className="sr-only">{c.name}</span>
+                    <span
+                      className="block size-11 rounded-full border border-ink/15 ring-offset-2 ring-offset-page transition peer-checked:ring-2 peer-checked:ring-forest peer-focus-visible:ring-2 peer-focus-visible:ring-forest"
+                      style={{ background: c.hex }}
+                      aria-hidden
+                    />
+                  </label>
+                );
+              })}
+            </div>
+          </Step>
+        )}
+
+        <Step n={product.colors.length > 1 ? 3 : 2} title="Print method">
+          <div className="grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Print method">
+            {methods.map((m) => (
+              <label key={m.id} className="option flex cursor-pointer items-start gap-3">
+                <input
+                  type="radio"
+                  name="method"
+                  className="mt-1 accent-forest"
+                  checked={config.methodId === m.id}
+                  onChange={() => update({ methodId: m.id })}
+                />
+                <span>
+                  <span className="block font-medium">{m.name}</span>
+                  <span className="block text-sm text-ink-muted">{m.description}</span>
+                  <span className="mt-1 block text-xs text-ink-muted">
+                    {m.minQuantity > 1 ? `Min. ${m.minQuantity}` : "No minimum"}
+                    {m.setupFeePerPlacement > 0 &&
+                      ` · ${m.setupFeeLabel} ${formatPrice(m.setupFeePerPlacement)}/placement`}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </Step>
+
+        <Step n={product.colors.length > 1 ? 4 : 3} title={placements.length > 1 ? "Placements & artwork" : "Artwork"}>
+          <div className="grid gap-3">
+            {placements.map((p) => {
+              const choice = config.placements.find((c) => c.placementId === p.id);
+              const price = method.placementPrice[p.id] ?? 0;
+              return (
+                <div key={p.id} className={`option ${choice ? "!border-forest !bg-forest-tint" : ""}`}>
+                  <label className="flex cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="size-4 accent-forest"
+                      checked={!!choice}
+                      onChange={() => togglePlacement(p.id)}
+                    />
+                    <span className="flex-1">
+                      <span className="block font-medium">{p.name}</span>
+                      <span className="block text-xs text-ink-muted">Max {p.maxSize}</span>
+                    </span>
+                    {price > 0 && <span className="text-sm text-ink-muted">+{formatPrice(price)}/{unitWord}</span>}
+                  </label>
+                  {choice && (
+                    <ArtworkUpload
+                      label={p.name.toLowerCase()}
+                      value={choice.artwork}
+                      onChange={(artwork) =>
+                        update({
+                          placements: config.placements.map((c) => (c.placementId === p.id ? { ...c, artwork } : c)),
+                        })
+                      }
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </Step>
+
+        <Step
+          n={product.colors.length > 1 ? 5 : 4}
+          title={product.unit === "yard" ? "How many yards?" : "Sizes & quantities"}
+          aside={quote ? `${quote.quantity} ${product.unit === "yard" ? "yd" : "pcs"}` : undefined}
+        >
+          <div className={product.unit === "yard" ? "max-w-xs" : "grid grid-cols-2 gap-2 sm:grid-cols-3"}>
+            {product.sizes.map((s) => (
+              <QuantityField
+                key={s.id}
+                label={s.label}
+                note={s.upcharge > 0 ? `+${formatPrice(s.upcharge)}` : undefined}
+                value={config.quantities[s.id] ?? 0}
+                onChange={(q) => setQty(s.id, q)}
+              />
+            ))}
+          </div>
+          {method.minQuantity > 1 && (
+            <p className="mt-3 text-sm text-ink-muted">
+              {method.name} starts at {method.minQuantity} pieces in total (sizes can be mixed).
+            </p>
+          )}
+        </Step>
+
+        <Step n={product.colors.length > 1 ? 6 : 5} title="Notes" optional>
+          <label htmlFor="notes" className="sr-only">
+            Notes for our print team
+          </label>
+          <textarea
+            id="notes"
+            rows={3}
+            maxLength={MAX_NOTES_LENGTH}
+            value={config.notes}
+            onChange={(e) => setConfig((c) => ({ ...c, notes: e.target.value }))}
+            placeholder="Print colours, exact size, deadline…"
+            className="w-full rounded-[var(--radius-control)] border border-line bg-card p-3 placeholder:text-ink-muted/70 focus:border-forest focus:outline-none"
+          />
+        </Step>
+
+        {(attempted && errors.length > 0) || warnings.length > 0 ? (
+          <div ref={errorsRef} className="space-y-2">
+            {attempted && errors.length > 0 && (
+              <div role="alert" className="rounded-[var(--radius-control)] bg-clay-tint p-4 text-sm text-clay-deep">
+                <p className="font-medium">Almost there:</p>
+                <ul className="mt-1 list-disc pl-5">
+                  {errors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {warnings.map((w) => (
+              <p key={w} className="text-sm text-ink-muted">
+                {w}
+              </p>
+            ))}
+          </div>
+        ) : (
+          <div ref={errorsRef} />
+        )}
+
+        {/* Summary on mobile, above the sticky bar */}
+        <div className="card p-6 md:hidden">
+          <Summary product={product} quote={quote} method={method.setupFeeLabel} unitWord={unitWord} />
+        </div>
+      </div>
+
+      {/* Sticky add-to-cart bar on mobile */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        <div className="container-page flex items-center justify-between gap-4 py-3">
+          <div>
+            <p className="font-display text-2xl leading-none">{quote ? formatPrice(quote.total) : "—"}</p>
+            {quote && quote.quantity > 0 && (
+              <p className="mt-1 text-xs text-ink-muted">
+                {formatPrice(quote.perUnit)}/{unitWord}
+                {quote.discountRate > 0 && ` · ${Math.round(quote.discountRate * 100)}% off`}
+              </p>
+            )}
+          </div>
+          <button type="button" onClick={handleAdd} className="btn btn-primary">
+            Add to cart
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Step({
+  n,
+  title,
+  aside,
+  optional,
+  children,
+}: {
+  n: number;
+  title: string;
+  aside?: string;
+  optional?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <section aria-labelledby={`step-${n}`}>
+      <div className="mb-3 flex items-baseline justify-between gap-4">
+        <h2 id={`step-${n}`} className="text-2xl">
+          <span className="mr-2 text-base text-forest">{String(n).padStart(2, "0")}</span>
+          {title}
+          {optional && <span className="ml-2 font-sans text-sm text-ink-muted">optional</span>}
+        </h2>
+        {aside && <span className="text-sm text-ink-muted">{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function QuantityField({
+  label,
+  note,
+  value,
+  onChange,
+}: {
+  label: string;
+  note?: string;
+  value: number;
+  onChange: (q: number) => void;
+}) {
+  const id = `qty-${label}`;
+  return (
+    <div className={`rounded-[var(--radius-control)] border p-2 ${value > 0 ? "border-forest bg-forest-tint" : "border-line bg-card"}`}>
+      <label htmlFor={id} className="flex justify-between px-1 text-sm font-medium">
+        {label}
+        {note && <span className="text-xs font-normal text-ink-muted">{note}</span>}
+      </label>
+      <div className="mt-1 flex items-center">
+        <button
+          type="button"
+          aria-label={`Fewer ${label}`}
+          onClick={() => onChange(value - 1)}
+          disabled={value <= 0}
+          className="grid size-10 place-items-center rounded-md text-xl hover:bg-card disabled:opacity-30"
+        >
+          −
+        </button>
+        <input
+          id={id}
+          type="number"
+          inputMode="numeric"
+          min={0}
+          max={9999}
+          value={value}
+          onChange={(e) => onChange(Number(e.target.value))}
+          onFocus={(e) => e.target.select()}
+          className="h-10 w-full min-w-0 bg-transparent text-center tabular-nums [appearance:textfield] focus:outline-none [&::-webkit-inner-spin-button]:appearance-none"
+        />
+        <button
+          type="button"
+          aria-label={`More ${label}`}
+          onClick={() => onChange(value + 1)}
+          className="grid size-10 place-items-center rounded-md text-xl hover:bg-card"
+        >
+          +
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function Summary({
+  product,
+  quote,
+  method,
+  unitWord,
+}: {
+  product: Product;
+  quote?: ReturnType<typeof priceConfig>["quote"];
+  method?: string;
+  unitWord: string;
+}) {
+  if (!quote) return <p className="text-sm text-ink-muted">Choose your options to see the price.</p>;
+  const rows: [string, number][] = [
+    [product.unit === "yard" ? "Fabric" : "Garments", quote.garments],
+    ["Printing", quote.prints],
+  ];
+  if (quote.discount > 0) rows.push([`Volume discount (${Math.round(quote.discountRate * 100)}%)`, -quote.discount]);
+  if (quote.setupFees > 0) rows.push([`${method ?? "Setup"} (one-time)`, quote.setupFees]);
+
+  return (
+    <div>
+      <dl className="space-y-2 text-sm">
+        {rows.map(([label, amount]) => (
+          <div key={label} className="flex justify-between gap-4">
+            <dt className="text-ink-muted">{label}</dt>
+            <dd className={amount < 0 ? "text-forest" : ""}>
+              {amount < 0 ? `−${formatPrice(-amount)}` : formatPrice(amount)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
+        <div>
+          <p className="text-sm text-ink-muted">Total</p>
+          {quote.quantity > 0 && (
+            <p className="text-xs text-ink-muted">
+              {formatPrice(quote.perUnit)}/{unitWord} · shipping at checkout
+            </p>
+          )}
+        </div>
+        <p className="font-display text-3xl">{formatPrice(quote.total)}</p>
+      </div>
+    </div>
+  );
+}
