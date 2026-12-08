@@ -135,6 +135,9 @@ async function shopifyCheckout({ order, origin }: CheckoutContext) {
         key: `Artwork ${p.placementId}`,
         value: p.artwork ? new URL(p.artwork.url, origin).toString() : "—",
       })),
+      ...c.placements
+        .filter((p) => p.original)
+        .map((p) => ({ key: `Original ${p.placementId}`, value: new URL(p.original!.url, origin).toString() })),
       ...(c.notes ? [{ key: "Notes", value: c.notes.slice(0, 250) }] : []),
     ];
 

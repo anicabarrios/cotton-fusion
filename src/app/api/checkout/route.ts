@@ -80,10 +80,14 @@ function sanitize(raw: unknown): PrintConfig | null {
     quantities,
     placements: r.placements.slice(0, 10).map((p) => {
       const pr = (p ?? {}) as Record<string, unknown>;
-      const art = pr.artwork as Record<string, unknown> | undefined;
+      const file = (v: unknown) => {
+        const f = v as Record<string, unknown> | undefined;
+        return f && typeof f === "object" ? { url: str(f.url), name: str(f.name).slice(0, 200) } : undefined;
+      };
       return {
         placementId: str(pr.placementId),
-        artwork: art ? { url: str(art.url), name: str(art.name).slice(0, 200) } : undefined,
+        artwork: file(pr.artwork),
+        original: file(pr.original),
       };
     }),
   };

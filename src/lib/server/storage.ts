@@ -11,6 +11,8 @@ import path from "node:path";
 const DATA_DIR = process.env.DATA_DIR ?? path.join(process.cwd(), ".data");
 
 export const UPLOAD_DIR = path.join(DATA_DIR, "uploads");
+/** Full-quality original design files (AI, PSD, EPS…). Never shown on the site. */
+const ORIGINAL_DIR = path.join(DATA_DIR, "originals");
 const ORDER_DIR = path.join(DATA_DIR, "orders");
 
 const SAFE_NAME = /^[a-zA-Z0-9_-]+(\.[a-z0-9]+)?$/;
@@ -20,14 +22,18 @@ function safePath(dir: string, name: string) {
   return path.join(dir, name);
 }
 
-export async function saveUpload(name: string, bytes: Uint8Array) {
-  await mkdir(UPLOAD_DIR, { recursive: true });
-  await writeFile(safePath(UPLOAD_DIR, name), bytes, { flag: "wx" });
+type FileKind = "artwork" | "original";
+const dirFor = (kind: FileKind) => (kind === "original" ? ORIGINAL_DIR : UPLOAD_DIR);
+
+export async function saveUpload(name: string, bytes: Uint8Array, kind: FileKind = "artwork") {
+  const dir = dirFor(kind);
+  await mkdir(dir, { recursive: true });
+  await writeFile(safePath(dir, name), bytes, { flag: "wx" });
 }
 
-export async function readUpload(name: string): Promise<Buffer | null> {
+export async function readUpload(name: string, kind: FileKind = "artwork"): Promise<Buffer | null> {
   try {
-    return await readFile(safePath(UPLOAD_DIR, name));
+    return await readFile(safePath(dirFor(kind), name));
   } catch {
     return null;
   }

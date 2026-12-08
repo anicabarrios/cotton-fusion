@@ -6,7 +6,7 @@
 
 export type ProductId = "tee" | "hoodie" | "crewneck" | "joggers" | "fabric";
 export type MaterialId = "organic-cotton" | "cotton-blend" | "heavy-fleece" | "cotton-canvas" | "poly-twill";
-export type MethodId = "dtg" | "screen" | "embroidery" | "fabric-digital";
+export type MethodId = "dtg" | "screen" | "fabric-digital";
 export type PlacementId =
   | "front"
   | "back"
@@ -39,7 +39,7 @@ export interface Method {
   description: string;
   /** Per-unit price for one print in each placement. */
   placementPrice: Partial<Record<PlacementId, number>>;
-  /** One-time fee per placement (screens, digitizing). 0 = none. */
+  /** One-time fee per placement (e.g. screens). 0 = none. */
   setupFeePerPlacement: number;
   setupFeeLabel?: string;
   /** Minimum total quantity for this method. */
@@ -92,21 +92,21 @@ export const MATERIALS: Material[] = [
     name: "100% organic cotton",
     description: "Soft, breathable, GOTS certified. The best canvas for detailed prints.",
     upcharge: 0,
-    methods: ["dtg", "screen", "embroidery"],
+    methods: ["dtg", "screen"],
   },
   {
     id: "cotton-blend",
     name: "Cotton / recycled poly blend",
     description: "60/40 blend. Holds its shape, resists shrinking, slightly sporty feel.",
     upcharge: 0,
-    methods: ["screen", "embroidery"],
+    methods: ["screen"],
   },
   {
     id: "heavy-fleece",
     name: "Heavyweight organic fleece",
     description: "400 gsm brushed-back fleece. Warm, structured, built to last.",
     upcharge: 600,
-    methods: ["dtg", "screen", "embroidery"],
+    methods: ["dtg", "screen"],
   },
   {
     id: "cotton-canvas",
@@ -143,16 +143,6 @@ export const METHODS: Method[] = [
     setupFeePerPlacement: 3500,
     setupFeeLabel: "Screen setup",
     minQuantity: 12,
-  },
-  {
-    id: "embroidery",
-    name: "Embroidery",
-    short: "Embroidery",
-    description: "Stitched logos with a premium, textured finish.",
-    placementPrice: { "left-chest": 800, sleeve: 700, hood: 900, "left-leg": 800, front: 1400, back: 1600 },
-    setupFeePerPlacement: 4000,
-    setupFeeLabel: "Digitizing",
-    minQuantity: 6,
   },
   {
     id: "fabric-digital",

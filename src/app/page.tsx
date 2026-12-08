@@ -49,11 +49,11 @@ const STEPS = [
 const FAQ = [
   {
     q: "Is there a minimum order?",
-    a: "Not for digital printing on garments or fabric. Screen printing starts at 12 pieces and embroidery at 6.",
+    a: "Not for digital printing on garments or fabric. Screen printing starts at 12 pieces.",
   },
   {
     q: "What files work best?",
-    a: "A PNG with a transparent background at 300 dpi for the print size. For screen printing and embroidery, a vector PDF is best.",
+    a: "Upload a PNG or JPG so you can see your design on the garment. For the sharpest print, also add your original file: AI, PSD, EPS, SVG, TIFF, PDF or ZIP, up to 100 MB. We print from the original.",
   },
   {
     q: "Can I mix sizes?",
@@ -209,7 +209,7 @@ export default function HomePage() {
       <section className="container-page py-20 md:py-28">
         <div className="grid gap-10 md:grid-cols-[1fr_2fr]">
           <div>
-            <h2 className="text-5xl md:text-6xl">Four ways to print</h2>
+            <h2 className="text-5xl md:text-6xl">Three ways to print</h2>
             <p className="mt-4 max-w-xs text-ink-muted">Not sure which one? Pick your piece and we only show what works on it.</p>
           </div>
           <table className="w-full text-left">

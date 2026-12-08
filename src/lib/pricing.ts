@@ -21,7 +21,10 @@ export interface Artwork {
 
 export interface PlacementChoice {
   placementId: string;
+  /** Preview image shown on the garment (PNG/JPG/WEBP/PDF). */
   artwork?: Artwork;
+  /** Optional full-quality original design file (AI, PSD, EPS, SVG, TIFF, PDF, ZIP). */
+  original?: Artwork;
 }
 
 export interface PrintConfig {
@@ -54,9 +57,14 @@ export type PriceResult =
 
 export const MAX_NOTES_LENGTH = 500;
 
-/** Artwork must come from our own upload endpoint or a configured blob host. */
-export function isAllowedArtworkUrl(url: string): boolean {
-  if (/^\/api\/artwork\/[a-zA-Z0-9._-]+$/.test(url)) return true;
+const LOCAL_FILE = {
+  artwork: /^\/api\/artwork\/[a-f0-9]{24}\.(png|jpg|webp|pdf)$/,
+  original: /^\/api\/original\/[a-f0-9]{24}\.(ai|psd|eps|svg|tif|pdf|zip)$/,
+};
+
+/** Files must come from our own upload endpoint or a configured blob host. */
+export function isAllowedArtworkUrl(url: string, kind: "artwork" | "original" = "artwork"): boolean {
+  if (LOCAL_FILE[kind].test(url)) return true;
   const blobHost = process.env.NEXT_PUBLIC_ARTWORK_HOST;
   if (!blobHost) return false;
   try {
@@ -106,10 +114,15 @@ export function priceConfig(
     if (seen.has(placement.id)) errors.push(`${placement.name} is selected twice.`);
     seen.add(placement.id);
 
-    if (choice.artwork) {
-      if (!isAllowedArtworkUrl(choice.artwork.url)) errors.push(`Artwork for ${placement.name} is invalid.`);
-    } else if (options.requireArtwork) {
-      errors.push(`Upload artwork for ${placement.name}.`);
+    if (choice.artwork && !isAllowedArtworkUrl(choice.artwork.url)) {
+      errors.push(`Artwork for ${placement.name} is invalid.`);
+    }
+    if (choice.original && !isAllowedArtworkUrl(choice.original.url, "original")) {
+      errors.push(`Original file for ${placement.name} is invalid.`);
+    }
+    // Either a preview image or an original file is enough to print.
+    if (!choice.artwork && !choice.original && options.requireArtwork) {
+      errors.push(`Upload your design for ${placement.name}.`);
     }
   }
   if (config.placements.length === 0) errors.push("Choose at least one print placement.");
@@ -184,12 +197,14 @@ export function describeConfig(config: PrintConfig): { title: string; details: s
     .map(([s, q]) => (product?.unit === "yard" ? `${q} yd` : `${s}×${q}`))
     .join(", ");
   const placements = config.placements.length;
+  const originals = config.placements.filter((p) => p.original).length;
   return {
     title: `Custom ${product?.name ?? "item"}${product?.unit === "piece" && color ? ` · ${color.name}` : ""}`,
     details: [
       material?.name,
       method ? `${method.short}, ${placements} placement${placements === 1 ? "" : "s"}` : undefined,
       sizes,
+      originals ? `${originals} original file${originals === 1 ? "" : "s"}` : undefined,
     ]
       .filter(Boolean)
       .join(" · "),

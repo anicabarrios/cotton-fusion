@@ -17,7 +17,7 @@ import {
   type Product,
   type ProductId,
 } from "@/lib/catalog";
-import { MAX_NOTES_LENGTH, priceConfig, type PrintConfig } from "@/lib/pricing";
+import { MAX_NOTES_LENGTH, priceConfig, type PlacementChoice, type PrintConfig } from "@/lib/pricing";
 import { addToCart } from "@/lib/cart";
 
 function initialConfig(product: Product): PrintConfig {
@@ -69,6 +69,14 @@ export function Configurator({ productId }: { productId: ProductId }) {
         ? config.placements.filter((p) => p.placementId !== id)
         : [...config.placements, { placementId: id }],
     });
+  }
+
+  /** Functional update, so two uploads finishing at once don't overwrite each other. */
+  function updatePlacement(id: string, patch: Partial<PlacementChoice>) {
+    setConfig((c) => ({
+      ...c,
+      placements: c.placements.map((x) => (x.placementId === id ? { ...x, ...patch } : x)),
+    }));
   }
 
   function setQty(sizeId: string, qty: number) {
@@ -235,15 +243,19 @@ export function Configurator({ productId }: { productId: ProductId }) {
                     {price > 0 && <span className="text-sm text-ink-muted">+{formatPrice(price)}/{unitWord}</span>}
                   </label>
                   {choice && (
-                    <ArtworkUpload
-                      label={p.name.toLowerCase()}
-                      value={choice.artwork}
-                      onChange={(artwork) =>
-                        update({
-                          placements: config.placements.map((c) => (c.placementId === p.id ? { ...c, artwork } : c)),
-                        })
-                      }
-                    />
+                    <div className="mt-1 border-t border-forest/15 pt-1">
+                      <ArtworkUpload
+                        label={p.name.toLowerCase()}
+                        value={choice.artwork}
+                        onChange={(artwork) => updatePlacement(p.id, { artwork })}
+                      />
+                      <ArtworkUpload
+                        kind="original"
+                        label={p.name.toLowerCase()}
+                        value={choice.original}
+                        onChange={(original) => updatePlacement(p.id, { original })}
+                      />
+                    </div>
                   )}
                 </div>
               );
