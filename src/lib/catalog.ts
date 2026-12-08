@@ -11,10 +11,20 @@ export type PlacementId =
   | "front"
   | "back"
   | "left-chest"
-  | "sleeve"
+  | "right-chest"
+  | "left-sleeve"
+  | "right-sleeve"
+  | "back-neck"
   | "hood"
   | "left-leg"
+  | "right-leg"
+  | "left-leg-back"
+  | "right-leg-back"
+  | "custom"
   | "all-over";
+
+/** Which side of the garment a print sits on ("other" = customer describes it). */
+export type PlacementView = "front" | "back" | "other";
 
 export interface Size {
   id: string;
@@ -50,6 +60,9 @@ export interface Placement {
   id: PlacementId;
   name: string;
   maxSize: string;
+  view: PlacementView;
+  /** The customer must describe where to print (free text). */
+  needsNote?: boolean;
 }
 
 export interface GarmentColor {
@@ -130,7 +143,21 @@ export const METHODS: Method[] = [
     name: "Direct-to-garment",
     short: "DTG",
     description: "Full-colour digital print, no minimums. Best for photos and gradients.",
-    placementPrice: { front: 900, back: 900, "left-chest": 500, sleeve: 500, hood: 600, "left-leg": 600 },
+    placementPrice: {
+      front: 900,
+      back: 900,
+      "left-chest": 500,
+      "right-chest": 500,
+      "left-sleeve": 500,
+      "right-sleeve": 500,
+      "back-neck": 400,
+      hood: 600,
+      "left-leg": 600,
+      "right-leg": 600,
+      "left-leg-back": 600,
+      "right-leg-back": 600,
+      custom: 900,
+    },
     setupFeePerPlacement: 0,
     minQuantity: 1,
   },
@@ -139,7 +166,21 @@ export const METHODS: Method[] = [
     name: "Screen print",
     short: "Screen",
     description: "Classic, vivid and very durable. Best value from 12 pieces.",
-    placementPrice: { front: 450, back: 450, "left-chest": 300, sleeve: 300, hood: 400, "left-leg": 400 },
+    placementPrice: {
+      front: 450,
+      back: 450,
+      "left-chest": 300,
+      "right-chest": 300,
+      "left-sleeve": 300,
+      "right-sleeve": 300,
+      "back-neck": 250,
+      hood: 400,
+      "left-leg": 400,
+      "right-leg": 400,
+      "left-leg-back": 400,
+      "right-leg-back": 400,
+      custom: 450,
+    },
     setupFeePerPlacement: 3500,
     setupFeeLabel: "Screen setup",
     minQuantity: 12,
@@ -155,14 +196,22 @@ export const METHODS: Method[] = [
   },
 ];
 
+/** Left / right are the wearer's left and right. */
 export const PLACEMENTS: Placement[] = [
-  { id: "front", name: "Front", maxSize: '12" × 14"' },
-  { id: "back", name: "Back", maxSize: '12" × 16"' },
-  { id: "left-chest", name: "Left chest", maxSize: '4" × 4"' },
-  { id: "sleeve", name: "Sleeve", maxSize: '3" × 12"' },
-  { id: "hood", name: "Hood", maxSize: '4" × 4"' },
-  { id: "left-leg", name: "Left leg", maxSize: '3" × 10"' },
-  { id: "all-over", name: "All-over repeat", maxSize: 'Repeat tile up to 58" wide' },
+  { id: "front", name: "Front", maxSize: '12" × 14"', view: "front" },
+  { id: "left-chest", name: "Left chest", maxSize: '4" × 4"', view: "front" },
+  { id: "right-chest", name: "Right chest", maxSize: '4" × 4"', view: "front" },
+  { id: "left-sleeve", name: "Left sleeve", maxSize: '3" × 12"', view: "front" },
+  { id: "right-sleeve", name: "Right sleeve", maxSize: '3" × 12"', view: "front" },
+  { id: "left-leg", name: "Left leg", maxSize: '3" × 10"', view: "front" },
+  { id: "right-leg", name: "Right leg", maxSize: '3" × 10"', view: "front" },
+  { id: "back", name: "Back", maxSize: '12" × 16"', view: "back" },
+  { id: "back-neck", name: "Below the collar", maxSize: '3" × 3"', view: "back" },
+  { id: "hood", name: "Hood", maxSize: '6" × 6"', view: "back" },
+  { id: "left-leg-back", name: "Left leg, back", maxSize: '3" × 10"', view: "back" },
+  { id: "right-leg-back", name: "Right leg, back", maxSize: '3" × 10"', view: "back" },
+  { id: "custom", name: "Somewhere else", maxSize: '12" × 16"', view: "other", needsNote: true },
+  { id: "all-over", name: "All-over repeat", maxSize: 'Repeat tile up to 58" wide', view: "front" },
 ];
 
 const APPAREL_SIZES: Size[] = [
@@ -184,7 +233,7 @@ export const PRODUCTS: Product[] = [
     basePrice: 1400,
     unit: "piece",
     materials: ["organic-cotton", "cotton-blend"],
-    placements: ["front", "back", "left-chest", "sleeve"],
+    placements: ["front", "left-chest", "right-chest", "left-sleeve", "right-sleeve", "back", "back-neck", "custom"],
     colors: ["linen", "black", "forest", "oat", "clay", "olive", "espresso"],
     sizes: APPAREL_SIZES,
   },
@@ -196,7 +245,7 @@ export const PRODUCTS: Product[] = [
     basePrice: 3400,
     unit: "piece",
     materials: ["organic-cotton", "heavy-fleece", "cotton-blend"],
-    placements: ["front", "back", "left-chest", "sleeve", "hood"],
+    placements: ["front", "left-chest", "right-chest", "left-sleeve", "right-sleeve", "back", "hood", "custom"],
     colors: ["linen", "black", "forest", "oat", "olive", "espresso"],
     sizes: APPAREL_SIZES,
   },
@@ -208,7 +257,7 @@ export const PRODUCTS: Product[] = [
     basePrice: 2800,
     unit: "piece",
     materials: ["organic-cotton", "heavy-fleece", "cotton-blend"],
-    placements: ["front", "back", "left-chest", "sleeve"],
+    placements: ["front", "left-chest", "right-chest", "left-sleeve", "right-sleeve", "back", "back-neck", "custom"],
     colors: ["linen", "black", "forest", "oat", "clay", "espresso"],
     sizes: APPAREL_SIZES,
   },
@@ -220,7 +269,7 @@ export const PRODUCTS: Product[] = [
     basePrice: 3000,
     unit: "piece",
     materials: ["organic-cotton", "heavy-fleece", "cotton-blend"],
-    placements: ["left-leg"],
+    placements: ["left-leg", "right-leg", "left-leg-back", "right-leg-back", "custom"],
     colors: ["linen", "black", "forest", "oat", "olive", "espresso"],
     sizes: APPAREL_SIZES,
   },

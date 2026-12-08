@@ -8,6 +8,7 @@ import {
   getColor,
   getMaterial,
   getMethod,
+  getPlacement,
   getProduct,
   methodsFor,
   placementsFor,
@@ -25,7 +26,11 @@ export interface PlacementChoice {
   artwork?: Artwork;
   /** Optional full-quality original design file (AI, PSD, EPS, SVG, TIFF, PDF, ZIP). */
   original?: Artwork;
+  /** Where to print, for placements the customer describes ("Somewhere else"). */
+  note?: string;
 }
+
+export const MAX_PLACEMENT_NOTE = 120;
 
 export interface PrintConfig {
   productId: string;
@@ -114,6 +119,11 @@ export function priceConfig(
     if (seen.has(placement.id)) errors.push(`${placement.name} is selected twice.`);
     seen.add(placement.id);
 
+    if (placement.needsNote) {
+      const note = (choice.note ?? "").trim();
+      if (note.length < 3) errors.push(`Tell us where to print "${placement.name}".`);
+      else if (note.length > MAX_PLACEMENT_NOTE) errors.push(`Keep the description under ${MAX_PLACEMENT_NOTE} characters.`);
+    }
     if (choice.artwork && !isAllowedArtworkUrl(choice.artwork.url)) {
       errors.push(`Artwork for ${placement.name} is invalid.`);
     }
@@ -196,13 +206,18 @@ export function describeConfig(config: PrintConfig): { title: string; details: s
     .filter(([, q]) => q > 0)
     .map(([s, q]) => (product?.unit === "yard" ? `${q} yd` : `${s}×${q}`))
     .join(", ");
-  const placements = config.placements.length;
+  const placementNames = config.placements
+    .map((p) => {
+      const name = getPlacement(p.placementId)?.name ?? p.placementId;
+      return p.note ? `${name} (${p.note.trim().slice(0, 40)})` : name;
+    })
+    .join(", ");
   const originals = config.placements.filter((p) => p.original).length;
   return {
     title: `Custom ${product?.name ?? "item"}${product?.unit === "piece" && color ? ` · ${color.name}` : ""}`,
     details: [
       material?.name,
-      method ? `${method.short}, ${placements} placement${placements === 1 ? "" : "s"}` : undefined,
+      method ? `${method.short}: ${placementNames}` : undefined,
       sizes,
       originals ? `${originals} original file${originals === 1 ? "" : "s"}` : undefined,
     ]

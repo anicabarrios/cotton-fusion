@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { GarmentPreview } from "./garment-preview";
+import { GarmentPreview, hasBackView } from "./garment-preview";
 import { ArtworkUpload } from "./artwork-upload";
 import { HangTag } from "./hang-tag";
 import {
@@ -11,13 +11,20 @@ import {
   formatPrice,
   getColor,
   getMethod,
+  getPlacement,
   getProduct,
   methodsFor,
   placementsFor,
   type Product,
   type ProductId,
 } from "@/lib/catalog";
-import { MAX_NOTES_LENGTH, priceConfig, type PlacementChoice, type PrintConfig } from "@/lib/pricing";
+import {
+  MAX_NOTES_LENGTH,
+  MAX_PLACEMENT_NOTE,
+  priceConfig,
+  type PlacementChoice,
+  type PrintConfig,
+} from "@/lib/pricing";
 import { addToCart } from "@/lib/cart";
 
 function initialConfig(product: Product): PrintConfig {
@@ -35,13 +42,21 @@ function initialConfig(product: Product): PrintConfig {
   };
 }
 
+const PLACEMENT_GROUPS = [
+  { view: "front", label: "Front & sleeves" },
+  { view: "back", label: "Back" },
+  { view: "other", label: "Anywhere else" },
+] as const;
+
 /** Keeps method and placements valid after the material or method changes. */
 function normalize(product: Product, config: PrintConfig): PrintConfig {
   const methods = methodsFor(product, config.materialId);
   const methodId = methods.some((m) => m.id === config.methodId) ? config.methodId : methods[0].id;
   const allowed = placementsFor(product, methodId).map((p) => p.id as string);
   let placements = config.placements.filter((p) => allowed.includes(p.placementId));
-  if (placements.length === 0 && allowed[0]) placements = [{ placementId: allowed[0] }];
+  // Only re-add a default when a material/method change removed every chosen spot,
+  // never when the customer unticked the last one themselves.
+  if (placements.length === 0 && config.placements.length > 0 && allowed[0]) placements = [{ placementId: allowed[0] }];
   return { ...config, methodId, placements };
 }
 
@@ -50,6 +65,8 @@ export function Configurator({ productId }: { productId: ProductId }) {
   const router = useRouter();
   const [config, setConfig] = useState<PrintConfig>(() => initialConfig(product));
   const [attempted, setAttempted] = useState(false);
+  const [view, setView] = useState<"front" | "back">("front");
+  const canTurn = hasBackView(product.id);
   const errorsRef = useRef<HTMLDivElement>(null);
 
   const update = (patch: Partial<PrintConfig>) => setConfig((c) => normalize(product, { ...c, ...patch }));
@@ -64,11 +81,17 @@ export function Configurator({ productId }: { productId: ProductId }) {
 
   function togglePlacement(id: string) {
     const exists = config.placements.some((p) => p.placementId === id);
-    update({
-      placements: exists
-        ? config.placements.filter((p) => p.placementId !== id)
-        : [...config.placements, { placementId: id }],
-    });
+    setConfig((c) =>
+      normalize(product, {
+        ...c,
+        placements: exists
+          ? c.placements.filter((p) => p.placementId !== id)
+          : [...c.placements, { placementId: id }],
+      }),
+    );
+    // Turn the garment so the customer sees the spot they just picked.
+    const side = getPlacement(id)?.view;
+    if (!exists && canTurn && (side === "front" || side === "back")) setView(side);
   }
 
   /** Functional update, so two uploads finishing at once don't overwrite each other. */
@@ -116,13 +139,37 @@ export function Configurator({ productId }: { productId: ProductId }) {
           <GarmentPreview
             productId={product.id}
             colorHex={color.hex}
+            view={view}
             prints={config.placements.map((p) => ({ placementId: p.placementId, imageUrl: p.artwork?.url }))}
             className="mx-auto aspect-square w-full max-w-[22rem]"
-            title={`${color.name} ${product.name} preview`}
+            title={`${color.name} ${product.name}, ${view} view`}
           />
+          {canTurn && (
+            <div className="mt-3 flex justify-center">
+              <div role="group" aria-label="Garment side" className="inline-flex rounded-full bg-page p-1">
+                {(["front", "back"] as const).map((v) => (
+                  <button
+                    key={v}
+                    type="button"
+                    aria-pressed={view === v}
+                    onClick={() => setView(v)}
+                    className="min-h-9 rounded-full px-5 text-sm capitalize text-ink-muted transition-colors aria-pressed:bg-forest aria-pressed:text-page"
+                  >
+                    {v}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {config.placements.length > 0 && (
-            <p className="mt-2 text-center text-xs text-ink-muted">
-              Printing on: {config.placements.map((p) => placements.find((x) => x.id === p.placementId)?.name).join(", ")}
+            <p className="mt-3 text-center text-xs text-ink-muted">
+              Printing on:{" "}
+              {config.placements
+                .map((p) => {
+                  const name = getPlacement(p.placementId)?.name;
+                  return p.note?.trim() ? `${name} (${p.note.trim()})` : name;
+                })
+                .join(", ")}
             </p>
           )}
         </div>
@@ -222,41 +269,94 @@ export function Configurator({ productId }: { productId: ProductId }) {
           </div>
         </Step>
 
-        <Step n={product.colors.length > 1 ? 4 : 3} title={placements.length > 1 ? "Placements & artwork" : "Artwork"}>
-          <div className="grid gap-3">
-            {placements.map((p) => {
-              const choice = config.placements.find((c) => c.placementId === p.id);
-              const price = method.placementPrice[p.id] ?? 0;
+        <Step n={product.colors.length > 1 ? 4 : 3} title={placements.length > 1 ? "Where to print" : "Artwork"}>
+          {placements.length > 1 && (
+            <div className="space-y-4">
+              {PLACEMENT_GROUPS.map((group) => {
+                const items = placements.filter((p) => p.view === group.view);
+                if (!items.length) return null;
+                return (
+                  <fieldset key={group.view}>
+                    <legend className="mb-2 text-sm text-ink-muted">
+                      {group.view === "front" && !items.some((p) => p.id.includes("sleeve")) ? "Front" : group.label}
+                    </legend>
+                    <div className="flex flex-wrap gap-2">
+                      {items.map((p) => {
+                        const on = config.placements.some((c) => c.placementId === p.id);
+                        const price = method.placementPrice[p.id] ?? 0;
+                        return (
+                          <label
+                            key={p.id}
+                            className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brass ${
+                              on ? "border-forest bg-forest text-page" : "border-line bg-card hover:border-ink/35"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              className="sr-only"
+                              checked={on}
+                              onChange={() => togglePlacement(p.id)}
+                            />
+                            <span aria-hidden className={`text-base leading-none ${on ? "" : "text-forest"}`}>
+                              {on ? "✓" : "+"}
+                            </span>
+                            {p.name}
+                            {price > 0 && (
+                              <span className={on ? "text-page/70" : "text-ink-muted"}>+{formatPrice(price)}</span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                );
+              })}
+              <p className="text-xs text-ink-muted">Prices are per piece. Left and right mean the wearer&apos;s left and right.</p>
+            </div>
+          )}
+
+          <div className={`grid gap-3 ${placements.length > 1 ? "mt-6" : ""}`}>
+            {config.placements.length === 0 && (
+              <p className="rounded-[var(--radius-control)] border border-dashed border-line p-4 text-sm text-ink-muted">
+                Pick at least one spot above, then add your design for it.
+              </p>
+            )}
+            {config.placements.map((choice) => {
+              const p = placements.find((x) => x.id === choice.placementId);
+              if (!p) return null;
               return (
-                <div key={p.id} className={`option ${choice ? "!border-forest !bg-forest-tint" : ""}`}>
-                  <label className="flex cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      className="size-4 accent-forest"
-                      checked={!!choice}
-                      onChange={() => togglePlacement(p.id)}
-                    />
-                    <span className="flex-1">
-                      <span className="block font-medium">{p.name}</span>
-                      <span className="block text-xs text-ink-muted">Max {p.maxSize}</span>
-                    </span>
-                    {price > 0 && <span className="text-sm text-ink-muted">+{formatPrice(price)}/{unitWord}</span>}
-                  </label>
-                  {choice && (
-                    <div className="mt-1 border-t border-forest/15 pt-1">
-                      <ArtworkUpload
-                        label={p.name.toLowerCase()}
-                        value={choice.artwork}
-                        onChange={(artwork) => updatePlacement(p.id, { artwork })}
-                      />
-                      <ArtworkUpload
-                        kind="original"
-                        label={p.name.toLowerCase()}
-                        value={choice.original}
-                        onChange={(original) => updatePlacement(p.id, { original })}
+                <div key={p.id} className="option !border-forest/40 !bg-card">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="text-base">{p.name}</h3>
+                    <span className="text-xs text-ink-muted">Max {p.maxSize}</span>
+                  </div>
+                  {p.needsNote && (
+                    <div className="mt-3">
+                      <label htmlFor={`note-${p.id}`} className="text-sm">
+                        Where should we print it?
+                      </label>
+                      <input
+                        id={`note-${p.id}`}
+                        type="text"
+                        maxLength={MAX_PLACEMENT_NOTE}
+                        value={choice.note ?? ""}
+                        onChange={(e) => updatePlacement(p.id, { note: e.target.value })}
+                        placeholder="e.g. lower back, right hip, inside the collar"
+                        className="mt-1.5 h-12 w-full rounded-[var(--radius-control)] border border-line bg-page px-3 placeholder:text-ink-muted/70 focus:border-forest focus:outline-none"
                       />
                     </div>
                   )}
+                  <ArtworkUpload
+                    label={p.needsNote ? "this spot" : p.name.toLowerCase()}
+                    value={choice.artwork}
+                    onChange={(artwork) => updatePlacement(p.id, { artwork })}
+                  />
+                  <ArtworkUpload
+                    kind="original"
+                    label={p.needsNote ? "this spot" : p.name.toLowerCase()}
+                    value={choice.original}
+                    onChange={(original) => updatePlacement(p.id, { original })}
+                  />
                 </div>
               );
             })}

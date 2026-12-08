@@ -1,5 +1,5 @@
 import { useId } from "react";
-import type { PlacementId, ProductId } from "@/lib/catalog";
+import { getPlacement, type PlacementId, type ProductId } from "@/lib/catalog";
 
 interface Box {
   x: number;
@@ -21,7 +21,7 @@ interface Shape {
   shadowY: number;
 }
 
-const SHAPES: Record<ProductId, Shape> = {
+const FRONT: Record<ProductId, Shape> = {
   tee: {
     body: "M72 26 C79 25 84 22 87 18 C93 25 107 25 113 18 C116 22 121 25 128 26 L156 37 C163 40 167 45 169 51 L180 78 C171 84 162 87 152 88 L146 74 C145 100 146 140 148 178 C120 183 80 183 52 178 C54 140 55 100 54 74 L48 88 C38 87 29 84 20 78 L31 51 C33 45 37 40 44 37 Z",
     inner: ["M87 18 C93 25 107 25 113 18 C107 21.5 93 21.5 87 18 Z"],
@@ -104,33 +104,83 @@ const SHAPES: Record<ProductId, Shape> = {
   },
 };
 
+/** Back views reuse the front silhouette (garments are symmetric) with back-side details. */
+const BACK: Partial<Record<ProductId, Shape>> = {
+  tee: {
+    ...FRONT.tee,
+    inner: undefined,
+    ribs: ["M86 18.6 C92 21.8 108 21.8 114 18.6"],
+    folds: FRONT.tee.folds?.filter((f) => !f.light),
+  },
+  crewneck: {
+    ...FRONT.crewneck,
+    inner: undefined,
+    ribs: ["M85.5 20.8 C92 24.5 108 24.5 114.5 20.8", ...FRONT.crewneck.ribs!.slice(1)],
+  },
+  hoodie: {
+    ...FRONT.hoodie,
+    inner: undefined,
+    cords: undefined,
+    seams: ["M52 98 C54 80 52 64 45 55", "M148 98 C146 80 148 64 155 55", "M100 12 C100 26 100 40 100 54"],
+    stitches: ["M64 46 C80 57 120 57 136 46"],
+    folds: [
+      { d: "M84 18 C78 30 78 42 84 52", light: true, w: 8 },
+      { d: "M116 18 C122 30 122 42 116 52", w: 8 },
+      ...FRONT.hoodie.folds!.filter((f) => !f.light),
+    ],
+  },
+  joggers: {
+    ...FRONT.joggers,
+    cords: undefined,
+    seams: ["M100 22 L100 82", "M70 38 L90 38 L89 56 L71 56 Z", "M110 38 L130 38 L129 56 L111 56 Z"],
+  },
+};
+
+/**
+ * Print areas. Front view: the wearer's left is on the viewer's right.
+ * Back view: the wearer's left is on the viewer's left.
+ */
 const BOXES: Record<ProductId, Partial<Record<PlacementId, Box>>> = {
   tee: {
     front: { x: 74, y: 60, w: 52, h: 60 },
-    back: { x: 74, y: 60, w: 52, h: 60 },
     "left-chest": { x: 113, y: 46, w: 17, h: 17 },
-    sleeve: { x: 153, y: 50, w: 13, h: 13 },
+    "right-chest": { x: 70, y: 46, w: 17, h: 17 },
+    "left-sleeve": { x: 153, y: 50, w: 13, h: 13 },
+    "right-sleeve": { x: 34, y: 50, w: 13, h: 13 },
+    back: { x: 74, y: 50, w: 52, h: 66 },
+    "back-neck": { x: 92, y: 28, w: 16, h: 10 },
   },
   hoodie: {
     front: { x: 76, y: 66, w: 48, h: 50 },
-    back: { x: 72, y: 62, w: 56, h: 66 },
     "left-chest": { x: 112, y: 64, w: 15, h: 15 },
-    sleeve: { x: 158, y: 86, w: 12, h: 26 },
-    hood: { x: 125, y: 28, w: 9, h: 12 },
+    "right-chest": { x: 73, y: 64, w: 15, h: 15 },
+    "left-sleeve": { x: 158, y: 86, w: 12, h: 26 },
+    "right-sleeve": { x: 30, y: 86, w: 12, h: 26 },
+    back: { x: 72, y: 66, w: 56, h: 66 },
+    hood: { x: 88, y: 20, w: 24, h: 22 },
   },
   crewneck: {
     front: { x: 74, y: 52, w: 52, h: 60 },
-    back: { x: 74, y: 52, w: 52, h: 66 },
     "left-chest": { x: 113, y: 44, w: 16, h: 16 },
-    sleeve: { x: 158, y: 84, w: 12, h: 26 },
+    "right-chest": { x: 71, y: 44, w: 16, h: 16 },
+    "left-sleeve": { x: 158, y: 84, w: 12, h: 26 },
+    "right-sleeve": { x: 30, y: 84, w: 12, h: 26 },
+    back: { x: 74, y: 46, w: 52, h: 66 },
+    "back-neck": { x: 92, y: 30, w: 16, h: 10 },
   },
   joggers: {
     "left-leg": { x: 116, y: 104, w: 18, h: 42 },
+    "right-leg": { x: 66, y: 104, w: 18, h: 42 },
+    "left-leg-back": { x: 66, y: 104, w: 18, h: 42 },
+    "right-leg-back": { x: 116, y: 104, w: 18, h: 42 },
   },
   fabric: {
     "all-over": { x: 20, y: 30, w: 160, h: 142 },
   },
 };
+
+/** True when the product has a drawn back view. */
+export const hasBackView = (productId: ProductId) => productId in BACK;
 
 export interface PreviewPrint {
   placementId: string;
@@ -145,6 +195,7 @@ interface Props {
   demo?: boolean;
   className?: string;
   title?: string;
+  view?: "front" | "back";
 }
 
 const isImage = (url?: string) => !!url && !/\.pdf($|\?)/i.test(url);
@@ -157,20 +208,21 @@ function isDark(hex: string) {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b < 140;
 }
 
-export function GarmentPreview({ productId, colorHex, prints = [], demo, className, title }: Props) {
+export function GarmentPreview({ productId, colorHex, prints = [], demo, className, title, view = "front" }: Props) {
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const id = (name: string) => `${name}-${uid}`;
-  const shape = SHAPES[productId];
+  const isBack = view === "back" && !!BACK[productId];
+  const shape = isBack ? BACK[productId]! : FRONT[productId];
   const boxes = BOXES[productId];
   const dark = isDark(colorHex);
   const line = dark ? "rgba(0,0,0,0.35)" : "rgba(20,35,28,0.22)";
   const stitch = dark ? "rgba(255,255,255,0.22)" : "rgba(20,35,28,0.32)";
   const sampleInk = dark ? "#D9BF8C" : "#264F3F";
 
-  // Front view: a back print is shown only when there is no front print.
-  const visible = prints.filter((p) => p.placementId !== "back" || !prints.some((q) => q.placementId === "front"));
+  // Only prints that sit on the side being shown ("Somewhere else" is never drawn).
+  const visible = prints.filter((p) => getPlacement(p.placementId)?.view === (isBack ? "back" : "front"));
   const fabricArt = productId === "fabric" ? visible.find((p) => isImage(p.imageUrl))?.imageUrl : undefined;
-  const showDemo = demo && prints.length === 0;
+  const showDemo = demo && prints.length === 0 && !isBack;
 
   return (
     <svg viewBox="0 0 200 200" className={className} role="img" aria-label={title ?? "Garment preview"}>

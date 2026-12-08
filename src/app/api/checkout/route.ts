@@ -88,6 +88,7 @@ function sanitize(raw: unknown): PrintConfig | null {
         placementId: str(pr.placementId),
         artwork: file(pr.artwork),
         original: file(pr.original),
+        note: typeof pr.note === "string" ? pr.note.slice(0, 200) : undefined,
       };
     }),
   };

@@ -5,7 +5,13 @@ import { useState } from "react";
 import { GarmentPreview } from "./garment-preview";
 import { removeFromCart, useCart } from "@/lib/cart";
 import { describeConfig, priceConfig } from "@/lib/pricing";
-import { formatPrice, getColor, type ProductId } from "@/lib/catalog";
+import { formatPrice, getColor, getPlacement, type ProductId } from "@/lib/catalog";
+
+/** Show the back of the garment when everything is printed on the back. */
+function thumbView(placements: { placementId: string }[]): "front" | "back" {
+  const sides = placements.map((p) => getPlacement(p.placementId)?.view);
+  return sides.includes("back") && !sides.includes("front") ? "back" : "front";
+}
 
 export function CartView() {
   const items = useCart();
@@ -59,6 +65,7 @@ export function CartView() {
                   productId={item.config.productId as ProductId}
                   colorHex={color?.hex ?? "#EDE6D6"}
                   prints={item.config.placements.map((p) => ({ placementId: p.placementId, imageUrl: p.artwork?.url }))}
+                  view={thumbView(item.config.placements)}
                   className="size-full"
                   title={title}
                 />
