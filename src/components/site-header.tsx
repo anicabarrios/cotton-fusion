@@ -28,21 +28,21 @@ export function SiteHeader() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/70 bg-page/90 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-page/75">
+    <header className="sticky top-0 z-40 border-b border-line/60 bg-page/90 pt-[env(safe-area-inset-top)] backdrop-blur supports-[backdrop-filter]:bg-page/80">
       <div className="container-page flex h-16 items-center justify-between gap-4">
         <Logo />
 
-        <nav aria-label="Main" className="hidden items-center gap-8 md:flex">
+        <nav aria-label="Main" className="hidden items-center gap-9 md:flex">
           {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="text-sm text-ink-muted transition-colors hover:text-ink">
+            <Link key={item.href} href={item.href} className="text-[15px] text-ink/75 transition-colors hover:text-ink">
               {item.label}
             </Link>
           ))}
         </nav>
 
         <div className="flex items-center gap-1">
-          <Link href="/design" className="btn btn-primary hidden min-h-10 px-4 text-xs md:inline-flex">
-            Start designing
+          <Link href="/design" className="btn btn-primary mr-1 hidden min-h-10 px-5 text-sm md:inline-flex">
+            Design yours
           </Link>
           <Link
             href="/cart"
@@ -51,7 +51,7 @@ export function SiteHeader() {
           >
             <BagIcon />
             {count > 0 && (
-              <span className="absolute right-1 top-1 grid min-w-5 place-items-center rounded-full bg-clay-deep px-1 text-[11px] font-semibold leading-5 text-card">
+              <span className="absolute right-1 top-1 grid min-w-5 place-items-center rounded-full bg-brass px-1 text-[11px] font-semibold leading-5 text-ink">
                 {count}
               </span>
             )}
@@ -77,7 +77,7 @@ export function SiteHeader() {
                 <Link
                   href={item.href}
                   onClick={() => setOpen(false)}
-                  className="flex min-h-12 items-center border-b border-line/60 text-base"
+                  className="font-display flex min-h-14 items-center border-b border-line/60 text-2xl"
                 >
                   {item.label}
                 </Link>
@@ -85,7 +85,7 @@ export function SiteHeader() {
             ))}
             <li className="py-4">
               <Link href="/design" onClick={() => setOpen(false)} className="btn btn-primary w-full">
-                Start designing
+                Design yours
               </Link>
             </li>
           </ul>

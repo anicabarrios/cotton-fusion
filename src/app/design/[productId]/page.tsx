@@ -30,7 +30,7 @@ export default async function DesignProductPage({ params }: PageProps<"/design/[
               <Link
                 href={`/design/${p.id}`}
                 aria-current={p.id === product.id ? "page" : undefined}
-                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-line px-4 text-sm transition-colors hover:border-ink/30 aria-[current=page]:border-forest aria-[current=page]:bg-forest aria-[current=page]:text-card"
+                className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full border border-line px-4 text-sm transition-colors hover:border-ink/30 aria-[current=page]:border-forest aria-[current=page]:bg-forest aria-[current=page]:text-page"
               >
                 {p.name}
               </Link>

@@ -56,7 +56,7 @@ export function ArtworkUpload({ label, value, onChange }: Props) {
           <button
             type="button"
             onClick={() => onChange(undefined)}
-            className="min-h-10 rounded-md px-3 text-sm text-clay-deep hover:bg-clay-tint"
+            className="min-h-10 rounded-md px-3 text-sm text-madder hover:bg-madder-tint"
           >
             Remove
           </button>
@@ -86,7 +86,7 @@ export function ArtworkUpload({ label, value, onChange }: Props) {
       />
       <p className="mt-1.5 text-xs text-ink-muted">PNG, JPG, WEBP or PDF · up to {UPLOAD_MAX_BYTES / 1024 / 1024} MB · 300 dpi recommended</p>
       {error && (
-        <p role="alert" className="mt-1 text-sm text-clay-deep">
+        <p role="alert" className="mt-1 text-sm text-madder">
           {error}
         </p>
       )}

@@ -5,46 +5,57 @@ import { SITE } from "@/lib/site";
 
 export function SiteFooter() {
   return (
-    <footer className="mt-24 bg-inverse pb-[env(safe-area-inset-bottom)] text-card/80">
-      <div className="container-page grid gap-10 py-14 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="space-y-3">
+    <footer className="weave mt-28 bg-inverse pb-[env(safe-area-inset-bottom)] text-page/75">
+      <div className="container-page grid gap-12 pb-12 pt-16 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+        <div className="space-y-5">
           <Logo inverse />
-          <p className="max-w-xs text-sm leading-relaxed">{SITE.description}</p>
+          <p className="max-w-xs text-[15px] leading-relaxed">{SITE.description}</p>
         </div>
+        <FooterList title="Shop" links={PRODUCTS.map((p) => ({ href: `/design/${p.id}`, label: p.name }))} />
+        <FooterList
+          title="Help"
+          links={[
+            { href: "/#how-it-works", label: "How it works" },
+            { href: "/#pricing", label: "Pricing" },
+            { href: "/#faq", label: "FAQ" },
+          ]}
+        />
         <div>
-          <h2 className="eyebrow mb-4 !font-sans !text-forest-light">Products</h2>
-          <ul className="space-y-2 text-sm">
-            {PRODUCTS.map((p) => (
-              <li key={p.id}>
-                <Link href={`/design/${p.id}`} className="hover:text-card">
-                  {p.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div>
-          <h2 className="eyebrow mb-4 !font-sans !text-forest-light">Help</h2>
-          <ul className="space-y-2 text-sm">
-            <li><Link href="/#how-it-works" className="hover:text-card">How it works</Link></li>
-            <li><Link href="/#pricing" className="hover:text-card">Pricing</Link></li>
-            <li><Link href="/#faq" className="hover:text-card">FAQ</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h2 className="eyebrow mb-4 !font-sans !text-forest-light">Contact</h2>
-          <ul className="space-y-2 text-sm">
-            <li><a href={`mailto:${SITE.email}`} className="hover:text-card">{SITE.email}</a></li>
+          <h2 className="mb-4 font-sans text-[15px] font-semibold tracking-normal text-page">Contact</h2>
+          <ul className="space-y-2.5 text-[15px]">
+            <li>
+              <a href={`mailto:${SITE.email}`} className="hover:text-page">
+                {SITE.email}
+              </a>
+            </li>
             <li>{SITE.location}</li>
           </ul>
         </div>
       </div>
-      <div className="border-t border-card/10">
-        <p className="container-page py-6 text-xs text-card/50">
-          © <CopyrightYear /> {SITE.name}. Secure payments by Stripe.
+      <div className="container-page">
+        <div className="stitch opacity-60" aria-hidden />
+        <p className="py-6 text-sm text-page/50">
+          © <CopyrightYear /> {SITE.name}. Payments are processed securely by Stripe.
         </p>
       </div>
     </footer>
+  );
+}
+
+function FooterList({ title, links }: { title: string; links: { href: string; label: string }[] }) {
+  return (
+    <div>
+      <h2 className="mb-4 font-sans text-[15px] font-semibold tracking-normal text-page">{title}</h2>
+      <ul className="space-y-2.5 text-[15px]">
+        {links.map((l) => (
+          <li key={l.href}>
+            <Link href={l.href} className="hover:text-page">
+              {l.label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

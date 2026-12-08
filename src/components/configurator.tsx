@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { GarmentPreview } from "./garment-preview";
 import { ArtworkUpload } from "./artwork-upload";
+import { HangTag } from "./hang-tag";
 import {
   COLORS,
   MATERIALS,
@@ -95,7 +96,15 @@ export function Configurator({ productId }: { productId: ProductId }) {
     <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] md:gap-12">
       {/* Preview + summary (sticky on desktop) */}
       <aside className="md:sticky md:top-24 md:self-start">
-        <div className="card !bg-sunk p-6">
+        <div className="panel relative bg-sunk px-6 pb-6 pt-12">
+          {quote && quote.quantity > 0 && (
+            <HangTag
+              angle={-7}
+              note={`${quote.quantity} ${product.unit === "yard" ? "yd" : quote.quantity === 1 ? "piece" : "pieces"}`}
+              price={formatPrice(quote.total)}
+              className="absolute right-4 top-0 z-10 hidden sm:flex"
+            />
+          )}
           <GarmentPreview
             productId={product.id}
             colorHex={color.hex}
@@ -110,7 +119,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
           )}
         </div>
 
-        <div className="card mt-4 hidden p-6 md:block">
+        <div className="panel bg-card mt-4 hidden p-6 md:block">
           <Summary product={product} quote={quote} method={method.setupFeeLabel} unitWord={unitWord} />
           <button type="button" onClick={handleAdd} className="btn btn-primary mt-6 w-full">
             Add to cart
@@ -122,7 +131,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
       <div className="space-y-10">
         <header>
           <h1 className="text-4xl sm:text-5xl">
-            Custom <em className="text-forest">{product.name.toLowerCase()}</em>
+            Custom {product.name.toLowerCase()}
           </h1>
           <p className="mt-2 text-ink-muted">{product.description}</p>
         </header>
@@ -169,7 +178,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
                     />
                     <span className="sr-only">{c.name}</span>
                     <span
-                      className="block size-11 rounded-full border border-ink/15 ring-offset-2 ring-offset-page transition peer-checked:ring-2 peer-checked:ring-forest peer-focus-visible:ring-2 peer-focus-visible:ring-forest"
+                      className="weave block size-11 rounded-full border border-ink/15 ring-offset-2 ring-offset-page transition peer-checked:ring-2 peer-checked:ring-forest peer-focus-visible:ring-2 peer-focus-visible:ring-forest"
                       style={{ background: c.hex }}
                       aria-hidden
                     />
@@ -283,7 +292,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
         {(attempted && errors.length > 0) || warnings.length > 0 ? (
           <div ref={errorsRef} className="space-y-2">
             {attempted && errors.length > 0 && (
-              <div role="alert" className="rounded-[var(--radius-control)] bg-clay-tint p-4 text-sm text-clay-deep">
+              <div role="alert" className="rounded-[var(--radius-control)] bg-madder-tint p-4 text-sm text-madder">
                 <p className="font-medium">Almost there:</p>
                 <ul className="mt-1 list-disc pl-5">
                   {errors.map((e) => (
@@ -303,7 +312,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
         )}
 
         {/* Summary on mobile, above the sticky bar */}
-        <div className="card p-6 md:hidden">
+        <div className="panel bg-card p-6 md:hidden">
           <Summary product={product} quote={quote} method={method.setupFeeLabel} unitWord={unitWord} />
         </div>
       </div>
@@ -312,7 +321,7 @@ export function Configurator({ productId }: { productId: ProductId }) {
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         <div className="container-page flex items-center justify-between gap-4 py-3">
           <div>
-            <p className="font-display text-2xl leading-none">{quote ? formatPrice(quote.total) : "—"}</p>
+            <p className="font-display text-[1.75rem] leading-none">{quote ? formatPrice(quote.total) : "—"}</p>
             {quote && quote.quantity > 0 && (
               <p className="mt-1 text-xs text-ink-muted">
                 {formatPrice(quote.perUnit)}/{unitWord}
@@ -345,10 +354,12 @@ function Step({
   return (
     <section aria-labelledby={`step-${n}`}>
       <div className="mb-3 flex items-baseline justify-between gap-4">
-        <h2 id={`step-${n}`} className="text-2xl">
-          <span className="mr-2 text-base text-forest">{String(n).padStart(2, "0")}</span>
+        <h2 id={`step-${n}`} className="flex items-center gap-3 text-[1.7rem]">
+          <span className="grid size-7 shrink-0 place-items-center rounded-full bg-forest font-sans text-sm font-semibold text-page">
+            {n}
+          </span>
           {title}
-          {optional && <span className="ml-2 font-sans text-sm text-ink-muted">optional</span>}
+          {optional && <span className="font-sans text-sm tracking-normal text-ink-muted">optional</span>}
         </h2>
         {aside && <span className="text-sm text-ink-muted">{aside}</span>}
       </div>
@@ -449,7 +460,7 @@ function Summary({
             </p>
           )}
         </div>
-        <p className="font-display text-3xl">{formatPrice(quote.total)}</p>
+        <p className="font-display text-4xl">{formatPrice(quote.total)}</p>
       </div>
     </div>
   );

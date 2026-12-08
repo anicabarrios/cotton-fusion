@@ -49,7 +49,7 @@ async function Confirmation({ searchParams }: { searchParams: PageProps<"/checko
 
   if (!orderId) {
     return (
-      <div className="card space-y-4 p-8 text-center">
+      <div className="panel bg-card space-y-4 p-8 text-center">
         <h1 className="text-3xl">We couldn&apos;t find that order</h1>
         <p className="text-ink-muted">If you were charged, you&apos;ll receive an email receipt from Stripe shortly.</p>
         <Link href="/" className="btn btn-secondary">
@@ -60,14 +60,12 @@ async function Confirmation({ searchParams }: { searchParams: PageProps<"/checko
   }
 
   return (
-    <div className="card space-y-5 p-8 text-center sm:p-12">
+    <div className="panel bg-card space-y-5 p-8 text-center sm:p-12">
       {paid && <ClearCart />}
-      <p className="eyebrow">Order {orderId}</p>
+      <p className="text-sm text-ink-muted">Order {orderId}</p>
       <h1 className="text-4xl sm:text-5xl">
         {paid ? (
-          <>
-            Thank you, <em className="text-forest">it&apos;s in the works.</em>
-          </>
+"Thank you, it's in the works."
         ) : (
           "Payment is processing"
         )}

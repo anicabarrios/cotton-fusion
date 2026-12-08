@@ -4,7 +4,7 @@ Custom print shop: t-shirts, hoodies, sweatshirts, joggers and fabric by the yar
 Mobile-first storefront with a print configurator, artwork upload, cart and Stripe Checkout.
 
 **Stack:** Next.js 16 (App Router, Cache Components) · React 19 · TypeScript · Tailwind CSS 4 · Stripe Checkout (Shopify optional)
-**Design:** "Forest & Clay" — linen #F3EFE6, forest #2F5D4A, brass/clay accents, Fraunces + Inter.
+**Design:** "Forest & Thread": cotton #F6F5EF, forest #264F3F, brass thread #B5904F; Bodoni Moda + Archivo; woven-label logo, hang-tag prices.
 
 ## Run locally
 

@@ -36,11 +36,11 @@ export function CartView() {
 
   if (items.length === 0) {
     return (
-      <div className="card flex flex-col items-center gap-4 p-10 text-center">
-        <p className="font-display text-2xl">Your cart is empty.</p>
+      <div className="panel bg-card flex flex-col items-center gap-4 p-10 text-center">
+        <p className="font-display text-3xl">Your cart is empty</p>
         <p className="text-ink-muted">Start with a tee, a hoodie or a few yards of fabric.</p>
         <Link href="/design" className="btn btn-primary mt-2">
-          Start designing
+          Design yours
         </Link>
       </div>
     );
@@ -53,8 +53,8 @@ export function CartView() {
           const { title, details } = describeConfig(item.config);
           const color = getColor(item.config.colorId);
           return (
-            <li key={item.id} className="card flex gap-4 p-4">
-              <div className="grid size-20 shrink-0 place-items-center rounded-[var(--radius-control)] bg-sunk sm:size-24">
+            <li key={item.id} className="panel bg-card flex gap-4 p-4">
+              <div className="panel grid size-20 shrink-0 place-items-center bg-sunk p-1.5 sm:size-24">
                 <GarmentPreview
                   productId={item.config.productId as ProductId}
                   colorHex={color?.hex ?? "#EDE6D6"}
@@ -65,12 +65,12 @@ export function CartView() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-lg leading-tight">{title}</h2>
+                  <h2 className="font-sans text-base font-semibold leading-snug tracking-normal">{title}</h2>
                   <p className="font-display shrink-0 text-lg">{result.quote ? formatPrice(result.quote.total) : "—"}</p>
                 </div>
                 <p className="mt-1 text-sm text-ink-muted">{details}</p>
                 {!result.ok && (
-                  <p className="mt-2 text-sm text-clay-deep">{result.errors.join(" ")}</p>
+                  <p className="mt-2 text-sm text-madder">{result.errors.join(" ")}</p>
                 )}
                 <div className="mt-2 flex gap-1">
                   <Link
@@ -82,7 +82,7 @@ export function CartView() {
                   <button
                     type="button"
                     onClick={() => removeFromCart(item.id)}
-                    className="min-h-10 rounded-md px-2 text-sm text-clay-deep hover:bg-clay-tint"
+                    className="min-h-10 rounded-md px-2 text-sm text-madder hover:bg-madder-tint"
                   >
                     Remove
                   </button>
@@ -93,7 +93,7 @@ export function CartView() {
         })}
       </ul>
 
-      <aside className="card h-fit p-6 lg:sticky lg:top-24">
+      <aside className="panel bg-card h-fit p-6 lg:sticky lg:top-24">
         <dl className="space-y-2 text-sm">
           <div className="flex justify-between">
             <dt className="text-ink-muted">Subtotal</dt>
@@ -106,7 +106,7 @@ export function CartView() {
         </dl>
         <div className="mt-4 flex items-end justify-between border-t border-line pt-4">
           <span className="text-sm text-ink-muted">Total</span>
-          <span className="font-display text-3xl">{formatPrice(total)}</span>
+          <span className="font-display text-4xl">{formatPrice(total)}</span>
         </div>
         <button
           type="button"
@@ -117,7 +117,7 @@ export function CartView() {
           {busy ? "Redirecting…" : "Checkout"}
         </button>
         {errors.length > 0 && (
-          <p role="alert" className="mt-3 text-sm text-clay-deep">
+          <p role="alert" className="mt-3 text-sm text-madder">
             {errors.join(" ")}
           </p>
         )}

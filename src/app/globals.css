@@ -1,40 +1,53 @@
 @import "tailwindcss";
 
 /*
- * CottonFusion — "Forest & Clay" design system
- * Linen first, forest second, clay last.
+ * CottonFusion — "Forest & Thread"
+ * Unbleached cotton ground, deep forest fields, brass thread as the one accent.
+ * Vernacular: woven labels, hang tags, stitching.
  */
 @theme {
   /* Surfaces */
-  --color-page: #f3efe6; /* linen */
-  --color-sunk: #e9e2d3; /* oat */
-  --color-card: #fbf9f4;
-  --color-inverse: #1e2a22;
-  --color-line: #ddd5c4;
+  --color-page: #f6f5ef; /* cotton */
+  --color-sunk: #e8e5da; /* greige */
+  --color-card: #fcfbf7;
+  --color-inverse: #1b3a2e; /* deep forest */
+  --color-line: #d9d5c7;
 
   /* Text */
-  --color-ink: #1e2a22;
-  --color-ink-muted: #5a5f55;
+  --color-ink: #14231c; /* pine */
+  --color-ink-muted: #58615a;
 
   /* Brand */
-  --color-forest: #2f5d4a;
-  --color-forest-deep: #23473a;
-  --color-forest-tint: #e1e8df;
-  --color-forest-light: #9cc2ae;
+  --color-forest: #264f3f;
+  --color-forest-deep: #1b3a2e;
+  --color-forest-tint: #dde5d9; /* moss, selected states */
+  --color-forest-light: #a9c6b6;
 
-  /* Accent (decorative fills only; text uses clay-deep) */
-  --color-clay: #c8693f;
-  --color-clay-deep: #96482a;
-  --color-clay-tint: #f4e1d5;
-  --color-brass: #b08d57;
+  /* Thread accent */
+  --color-brass: #b5904f;
+  --color-brass-light: #d9bf8c;
+
+  /* Errors / destructive (natural madder dye) */
+  --color-madder: #9b3a24;
+  --color-madder-tint: #f3e0d8;
 
   /* Type */
-  --font-serif: "Fraunces Variable", Georgia, "Times New Roman", serif;
-  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Bodoni Moda Variable", "Didot", "Bodoni 72", Georgia, serif;
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  /* Shape */
-  --radius-control: 8px;
-  --radius-card: 16px;
+  /* Shape: tailored panels, soft controls, round actions */
+  --radius-panel: 3px;
+  --radius-control: 6px;
+
+  --animate-tag-swing: tag-swing 1.6s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  @keyframes tag-swing {
+    0% {
+      transform: rotate(-22deg);
+    }
+    100% {
+      transform: rotate(var(--tag-rest, -6deg));
+    }
+  }
 }
 
 @layer base {
@@ -45,26 +58,35 @@
 
   body {
     @apply bg-page text-ink font-sans antialiased;
-    font-feature-settings: "cv11", "ss01";
+    font-size: 16px;
+    line-height: 1.55;
   }
 
   h1,
   h2,
-  h3,
   .font-display {
     font-family: var(--font-serif);
-    font-variation-settings: "SOFT" 100, "opsz" 72;
-    font-weight: 400;
-    letter-spacing: -0.01em;
+    font-weight: 500;
+    font-optical-sizing: auto;
+    letter-spacing: -0.015em;
+    line-height: 1.02;
+    text-wrap: balance;
   }
 
-  /* Visible keyboard focus everywhere, invisible for mouse/touch */
+  h3 {
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-forest);
-    outline-offset: 2px;
+    outline: 2px solid var(--color-brass);
+    outline-offset: 3px;
   }
 
-  /* Prevent iOS zoom on focus: inputs must be at least 16px */
   input,
   select,
   textarea {
@@ -79,40 +101,67 @@
 }
 
 @layer components {
-  .eyebrow {
-    @apply text-xs font-medium uppercase tracking-[0.18em] text-ink-muted;
-  }
-
   .btn {
-    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-[var(--radius-control)] px-6 text-sm font-medium uppercase tracking-[0.14em] transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+    @apply inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-7 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
   }
   /* Use together with .btn: class="btn btn-primary" */
   .btn-primary {
     @apply bg-forest text-card hover:bg-forest-deep;
   }
+  .btn-light {
+    @apply bg-page text-forest-deep hover:bg-card;
+  }
   .btn-secondary {
-    @apply border border-ink/20 bg-transparent text-ink hover:border-ink/40 hover:bg-card;
+    @apply border border-ink/25 text-ink hover:border-ink/60;
+  }
+  .btn-ghost-light {
+    @apply border border-page/35 text-page hover:border-page/80;
   }
 
-  .card {
-    @apply rounded-[var(--radius-card)] bg-card;
+  .panel {
+    @apply rounded-[var(--radius-panel)];
   }
 
   .option {
-    @apply rounded-[var(--radius-control)] border border-line bg-card px-4 py-3 text-left transition-colors hover:border-ink/30;
+    @apply rounded-[var(--radius-control)] border border-line bg-card px-4 py-3 text-left transition-colors hover:border-ink/35;
   }
-  .option[aria-pressed="true"],
-  .option[aria-checked="true"],
   .option:has(input:checked) {
     @apply border-forest bg-forest-tint;
   }
 
   .container-page {
-    @apply mx-auto w-full max-w-6xl px-5 sm:px-8;
+    @apply mx-auto w-full max-w-[76rem] px-5 sm:px-8;
+  }
+
+  /* Brass running stitch, the one decorative device */
+  .stitch {
+    background-image: linear-gradient(90deg, var(--color-brass) 60%, transparent 60%);
+    background-size: 10px 1.5px;
+    background-repeat: repeat-x;
+    height: 1.5px;
+  }
+  .stitch-v {
+    background-image: linear-gradient(180deg, var(--color-brass) 60%, transparent 60%);
+    background-size: 1.5px 10px;
+    background-repeat: repeat-y;
+    width: 1.5px;
+  }
+
+  /* Subtle woven texture for forest fields */
+  .weave {
+    background-image:
+      repeating-linear-gradient(0deg, rgb(255 255 255 / 0.025) 0 1px, transparent 1px 3px),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.04) 0 1px, transparent 1px 3px);
+  }
+
+  .no-scrollbar {
+    scrollbar-width: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
   }
 }
 
-/* Respect users who prefer less motion */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
